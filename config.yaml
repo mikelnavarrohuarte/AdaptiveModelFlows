@@ -1,0 +1,86 @@
+# ============================================================
+#  config.yaml — Adaptive CFD-ML pipeline configuration
+# ============================================================
+
+# ----------------------------------------------------------------
+# ENVIRONMENT
+# ----------------------------------------------------------------
+parametros_entorno:
+  ENV_OF: "NULL"          # Path to the OpenFOAM bashrc. "NULL" → auto-detect under /opt/openfoam*
+  ENV_CONDA: "/home/w460/w460231/.conda/envs/cfd_ml_new/bin/python"
+  N_PROCESOS: 48         # Physical CPU cores to use. -1 → auto-detect (2 CPUs × 24 cores on Magerit)
+  SOLO_PYTHON: true       # true  → prediction only (OF data already simulated)
+                          # false → full loop: OF → LSTM → OF → LSTM → ...
+
+# ----------------------------------------------------------------
+# ADAPTIVE LOOP FLOW
+# ----------------------------------------------------------------
+parametros_flujo:
+  # -- General timing --
+  INITIAL_TIME: 0           # Start time for the first OpenFOAM run
+  TIME_PERIOD_OF: 0.9       # Duration of the OF simulation window per iteration (seconds)
+  TIME_PERIOD_PY: 0.1       # Duration of the ML prediction window per iteration (seconds)
+  TIME_STEP_WRITE_OF: 0.003 # OpenFOAM writeInterval (Δt of snapshots)
+  TIME_STEP_WRITE_PY: 0.003 # Time resolution of the ML prediction output
+  TIME_AHEAD: 0.015         # Seconds to roll back when restarting OF from predictions (5 snaps * dt)
+  NUM_ITERATIONS: 1         # Number of adaptive loop iterations
+  CELL_CENTERS: true        # true → 0/C already exists; false → run postProcess to generate it
+  # -- SOLO_PYTHON mode only (ignored if SOLO_PYTHON=false) --
+  START_TIME_SP: 0.0        # Start of the available data range
+  MID_TIME_SP: 0.3          # End of the training range  → 100 snapshots (0 to 0.3 s)
+  END_TIME_SP: 0.6          # End of the prediction range → 100 snapshots (0.3 to 0.6 s)
+
+# ----------------------------------------------------------------
+# CASE AND VARIABLES
+# ----------------------------------------------------------------
+parametros_caso:
+  CASE_NAME: "urbanflow_test"
+  VARIABLES:
+    - "U"
+    - "p"
+
+# ----------------------------------------------------------------
+# ORDER REDUCTION (SVD / lcSVD)
+# ----------------------------------------------------------------
+parametros_svd:
+  SVD_MODEL: "SVD"      # "SVD" or "lcSVD"
+  NUM_MODES: 10
+  NUM_SENSORS: 1000     # lcSVD only
+  RRMSE_CRITI: 30       # lcSVD only
+  OVERLAP_POINTS: 100   # Spatial overlap between parallel chunks
+
+# ----------------------------------------------------------------
+# LSTM MODEL
+# ----------------------------------------------------------------
+parametros_lstm:
+  MODEL_NAME: "lstm"
+  HIDDEN_SIZE: 100
+  NUM_LAYERS: 1
+  INP_SEQ: 8
+  OUT_SEQ: 1
+  STRIDE: 0
+  STEP: 1
+  VAL_SIZE: 0
+  EPOCHS: 1000
+  LOSS_THRESHOLD: 1.0e-8
+  BATCH_SIZE: 4
+  OPTIMIZER_NAME: "Adam"
+  OPTIMIZER_HPARAMS:
+    lr: 1.0e-3
+    weight_decay: 1.0e-4
+  VERSION: 0
+
+# ----------------------------------------------------------------
+# QUALITY THRESHOLDS
+# ----------------------------------------------------------------
+parametros_umbrales:
+  CE_THRESHOLD: 1.0e+9
+  TE_THRESHOLD: 1.0e+9
+
+# ----------------------------------------------------------------
+# PATHS
+# ----------------------------------------------------------------
+parametros_rutas:
+  CFD_DIR: "/home/w460/w460231/3s_snapshots"  # all 1000 CFD snapshots on CESVIMA
+  SAVED_MODELS_DIR: "./pyPseudo_Adaptive_parallel"
+  SENSORS_DIR: "./pyPseudo_Adaptive_parallel/sensors"
